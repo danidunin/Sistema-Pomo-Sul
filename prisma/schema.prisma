@@ -182,6 +182,8 @@ model Produto {
   quantidadeDisponivel Decimal         @default(0) @map("quantidade_disponivel") @db.Decimal(12, 3)
   ativo                Boolean         @default(true)
   observacoes          String?
+  // Endereço (http/https) do PDF da bula oficial. Vazio = sem botão "Bula" no estoque.
+  bulaUrl              String?         @map("bula_url")
   limiteAplicacoesCiclo Int?           @map("limite_aplicacoes_ciclo")
   createdAt            DateTime        @default(now()) @map("created_at")
 
