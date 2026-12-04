@@ -19,6 +19,7 @@ export default async function EstoquePage({
   if (status === "inativos") where.ativo = false;
 
   const produtos = await db.produto.findMany({ where, orderBy: { nome: "asc" } });
+  const algumaBula = produtos.some((p) => p.bulaUrl);
 
   return (
     <div className="flex flex-col gap-4">
@@ -84,29 +85,47 @@ export default async function EstoquePage({
       ) : (
         <Card padding="none" className="overflow-hidden">
           {produtos.map((produto) => (
-            <Link
-              key={produto.id}
-              href={`/estoque/produtos/${produto.id}/editar`}
-              className="flex items-center justify-between border-b border-neutral-100 px-4 py-3 last:border-b-0 hover:bg-neutral-50 active:bg-neutral-100"
-            >
-              <div>
-                <p className="text-sm font-medium text-neutral-900">{produto.nome}</p>
-                {!produto.unidadeDosagem && (
-                  <p className="text-xs text-amber-600">Sem unidade de dosagem definida</p>
-                )}
-                {produto.observacoes && (
-                  <p className="text-xs text-neutral-500">{produto.observacoes}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-neutral-700">
-                  {produto.quantidadeDisponivel.toString()} {produto.unidade}
-                </span>
-                {!produto.ativo && (
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">Inativo</span>
-                )}
-              </div>
-            </Link>
+            // A linha tem dois links lado a lado (editar e bula) — nunca um dentro do outro.
+            <div key={produto.id} className="flex items-stretch border-b border-neutral-100 last:border-b-0">
+              <Link
+                href={`/estoque/produtos/${produto.id}/editar`}
+                className={`flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pl-4 hover:bg-neutral-50 active:bg-neutral-100 ${
+                  algumaBula && !produto.bulaUrl ? "pr-20" : "pr-4"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-neutral-900">{produto.nome}</p>
+                  {!produto.unidadeDosagem && (
+                    <p className="text-xs text-amber-600">Sem unidade de dosagem definida</p>
+                  )}
+                  {produto.observacoes && (
+                    <p className="text-xs text-neutral-500">{produto.observacoes}</p>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="text-sm text-neutral-700">
+                    {produto.quantidadeDisponivel.toString()} {produto.unidade}
+                  </span>
+                  {!produto.ativo && (
+                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">Inativo</span>
+                  )}
+                </div>
+              </Link>
+              {/* Sem link, sem botão: nessas linhas o link de editar ocupa a largura toda e
+                  só ganha um recuo à direita (pr-20 = pr-4 + os 64px do botão), para as
+                  quantidades continuarem alinhadas com as linhas que têm bula. */}
+              {produto.bulaUrl && (
+                <a
+                  href={produto.bulaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Abrir a bula de ${produto.nome}`}
+                  className="flex min-h-11 w-16 shrink-0 items-center justify-center border-l border-neutral-100 text-sm font-medium text-green-700 hover:bg-green-50 active:bg-green-100"
+                >
+                  Bula
+                </a>
+              )}
+            </div>
           ))}
         </Card>
       )}

@@ -60,6 +60,7 @@ export default async function EditarProdutoPage({ params }: { params: Promise<{ 
           unidade: produto.unidade,
           unidadeDosagem: produto.unidadeDosagem ?? "",
           limiteAplicacoesCiclo: produto.limiteAplicacoesCiclo?.toString() ?? "",
+          bulaUrl: produto.bulaUrl ?? "",
           observacoes: produto.observacoes ?? "",
         }}
       />

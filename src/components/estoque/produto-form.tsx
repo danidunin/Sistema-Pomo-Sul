@@ -18,6 +18,7 @@ type ProdutoFormValues = {
   unidade: string;
   unidadeDosagem: string;
   limiteAplicacoesCiclo: string;
+  bulaUrl: string;
   observacoes: string;
 };
 
@@ -48,6 +49,9 @@ export function ProdutoForm({
   const { formAction, isPending, erro, rotulo } = useFormularioAcao(action);
   const [nome, setNome] = useState(defaultValues?.nome ?? "");
   const [unidade, setUnidade] = useState(defaultValues?.unidade ?? "");
+  // Controlado para o endereço digitado não sumir quando o salvar devolve erro
+  // (o React limpa os campos não controlados do formulário depois da ação).
+  const [bulaUrl, setBulaUrl] = useState(defaultValues?.bulaUrl ?? "");
 
   // A unidade atual do produto entra na lista mesmo fora do padrão (ex: "KG"),
   // para que salvar sem mexer nela nunca troque a unidade gravada.
@@ -192,6 +196,29 @@ export function ProdutoForm({
         <p className="mt-1 text-xs text-neutral-500">
           Se preenchido, este produto aparece no Resumo do ciclo em Tratamentos, comparando o
           número de aplicações em cada quadra com este limite.
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="bulaUrl" className="mb-1 block text-sm font-medium text-neutral-700">
+          Link da bula
+        </label>
+        <input
+          id="bulaUrl"
+          name="bulaUrl"
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="https://"
+          value={bulaUrl}
+          onChange={(e) => setBulaUrl(e.target.value)}
+          className="w-full rounded-lg border border-neutral-300 px-4 py-3 text-base focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600"
+        />
+        <p className="mt-1 text-xs text-neutral-500">
+          Opcional. Com o link, aparece o botão Bula na lista do estoque.
         </p>
       </div>
 

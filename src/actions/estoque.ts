@@ -7,16 +7,22 @@ import { UnidadeDosagem } from "@/generated/prisma/enums";
 import { exigirPropriedadeAtual, garantirProdutoDaPropriedade } from "@/lib/propriedade";
 import { ehValorDoEnum } from "@/lib/enum";
 import { mesmoProduto, padronizarNomeProduto } from "@/lib/produto-nome";
+import { normalizarBulaUrl } from "@/lib/produto-bula";
+
+const ERRO_BULA_INVALIDA = "Link da bula inválido. Cole o endereço completo da bula, começando com https://";
 
 function parseProdutoForm(formData: FormData) {
   const unidadeDosagemRaw = String(formData.get("unidadeDosagem") ?? "");
   const limiteRaw = String(formData.get("limiteAplicacoesCiclo") ?? "").trim();
   return {
-    nome: padronizarNomeProduto(String(formData.get("nome") ?? "")),
-    unidade: String(formData.get("unidade") ?? "").trim(),
-    unidadeDosagem: (unidadeDosagemRaw || null) as UnidadeDosagem | null,
-    limiteAplicacoesCiclo: limiteRaw ? Number(limiteRaw) : null,
-    observacoes: String(formData.get("observacoes") ?? "").trim() || null,
+    dados: {
+      nome: padronizarNomeProduto(String(formData.get("nome") ?? "")),
+      unidade: String(formData.get("unidade") ?? "").trim(),
+      unidadeDosagem: (unidadeDosagemRaw || null) as UnidadeDosagem | null,
+      limiteAplicacoesCiclo: limiteRaw ? Number(limiteRaw) : null,
+      observacoes: String(formData.get("observacoes") ?? "").trim() || null,
+    },
+    bula: normalizarBulaUrl(String(formData.get("bulaUrl") ?? "")),
   };
 }
 
@@ -44,7 +50,7 @@ export async function criarProduto(
   _prevState: string | undefined,
   formData: FormData,
 ): Promise<string | undefined> {
-  const dados = parseProdutoForm(formData);
+  const { dados, bula } = parseProdutoForm(formData);
 
   if (!dados.nome || !dados.unidade) {
     return "Informe o nome e a unidade do produto.";
@@ -60,12 +66,13 @@ export async function criarProduto(
   ) {
     return "Máximo de aplicações por ciclo deve ser um número inteiro entre 1 e 1000.";
   }
+  if (!bula.ok) return ERRO_BULA_INVALIDA;
 
   const propriedadeId = await exigirPropriedadeAtual();
   const repetido = await mensagemProdutoRepetido(propriedadeId, dados);
   if (repetido) return repetido;
 
-  await db.produto.create({ data: { ...dados, propriedadeId } });
+  await db.produto.create({ data: { ...dados, bulaUrl: bula.url, propriedadeId } });
 
   revalidatePath("/estoque");
   redirect("/estoque");
@@ -76,7 +83,7 @@ export async function atualizarProduto(
   _prevState: string | undefined,
   formData: FormData,
 ): Promise<string | undefined> {
-  const dados = parseProdutoForm(formData);
+  const { dados, bula } = parseProdutoForm(formData);
 
   if (!dados.nome || !dados.unidade) {
     return "Informe o nome e a unidade do produto.";
@@ -92,6 +99,7 @@ export async function atualizarProduto(
   ) {
     return "Máximo de aplicações por ciclo deve ser um número inteiro entre 1 e 1000.";
   }
+  if (!bula.ok) return ERRO_BULA_INVALIDA;
 
   const propriedadeId = await exigirPropriedadeAtual();
   if (!(await garantirProdutoDaPropriedade(produtoId, propriedadeId))) {
@@ -106,7 +114,7 @@ export async function atualizarProduto(
     if (repetido) return repetido;
   }
 
-  await db.produto.update({ where: { id: produtoId }, data: dados });
+  await db.produto.update({ where: { id: produtoId }, data: { ...dados, bulaUrl: bula.url } });
 
   revalidatePath("/estoque");
   redirect("/estoque");
