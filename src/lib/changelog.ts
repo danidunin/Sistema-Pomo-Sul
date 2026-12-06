@@ -16,6 +16,11 @@ export type EntradaChangelog = {
  */
 export const CHANGELOG: EntradaChangelog[] = [
   {
+    versao: "1.4",
+    data: "2026-12-06",
+    descricao: "Bulas conferidas com os nomes novos dos produtos; mais 5 produtos com botão Bula",
+  },
+  {
     versao: "1.3",
     data: "2026-12-04",
     descricao: "Botão Bula no estoque abre a bula oficial do produto",
