@@ -18,7 +18,11 @@ export const CHANGELOG: EntradaChangelog[] = [
   {
     versao: "1.4",
     data: "2026-12-06",
-    descricao: "Bulas conferidas com os nomes novos dos produtos; mais 5 produtos com botão Bula",
+    descricao: [
+      "Bulas conferidas com os nomes novos dos produtos",
+      "Mais 5 produtos com botão Bula",
+      "Aviso de atualização mais visível na tela inicial",
+    ],
   },
   {
     versao: "1.3",
@@ -46,32 +50,95 @@ export const VERSAO_ATUAL = CHANGELOG[0].versao;
 
 const UM_DIA_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Por quantos dias, depois de uma atualização, o aviso da Home fica em destaque
+ * e lista o que mudou. O dia da atualização é o dia 0.
+ */
+const DIAS_EM_DESTAQUE = 7;
+const MAX_LINHAS = 6;
+
 function paraEpochUTC(data: string): number {
   return new Date(`${data}T00:00:00Z`).getTime();
 }
 
-function hojeEpochUTC(): number {
-  const agora = new Date();
-  return Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate());
+/**
+ * O dia de hoje no calendário do Brasil, como meia-noite UTC desse dia (a mesma
+ * escala de `paraEpochUTC`). O servidor roda em UTC: sem isso, depois das 21h o
+ * aviso já contaria o dia seguinte e deixaria de dizer "hoje".
+ */
+export function diaDeHojeEpoch(agora: Date = new Date()): number {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(agora);
+  const parte = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value);
+  return Date.UTC(parte("year"), parte("month") - 1, parte("day"));
 }
 
-export function diasSemAtualizacao(): number {
-  const ultima = CHANGELOG[0]?.data;
-  if (!ultima) return 0;
-  return Math.max(0, Math.round((hojeEpochUTC() - paraEpochUTC(ultima)) / UM_DIA_MS));
-}
-
-export function dataUltimaAtualizacaoFormatada(): string {
-  const ultima = CHANGELOG[0]?.data;
-  if (!ultima) return "";
-  return new Date(`${ultima}T00:00:00Z`).toLocaleDateString("pt-BR", {
+function diaMes(data: string): string {
+  return new Date(`${data}T00:00:00Z`).toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "2-digit",
     timeZone: "UTC",
   });
 }
 
-export function atualizacoesRecentes(): EntradaChangelog[] {
-  const limite = hojeEpochUTC() - 7 * UM_DIA_MS;
-  return CHANGELOG.filter((item) => paraEpochUTC(item.data) >= limite);
+export type ResumoNovidades = {
+  /** Versão atual do sistema ("" se não houver nenhuma entrada). */
+  versao: string;
+  /** Houve atualização nos últimos dias: o aviso da Home aparece em destaque. */
+  emDestaque: boolean;
+  /** Frase principal do aviso ("" se não houver nenhuma entrada). */
+  titulo: string;
+  /** O que mudou no período de destaque. Vazio quando o aviso está discreto. */
+  linhas: { chave: string; texto: string }[];
+};
+
+/**
+ * O que o aviso de novidades da Home mostra em um dado dia.
+ *
+ * Nos `DIAS_EM_DESTAQUE` dias depois da última atualização o aviso fica em
+ * destaque e lista o que mudou nesse período; depois volta a ser só a versão e
+ * a data. Recebe a lista e o dia como parâmetros para poder ser testada sem
+ * depender do relógio.
+ */
+export function resumoNovidades(
+  entradas: EntradaChangelog[] = CHANGELOG,
+  hojeEpoch: number = diaDeHojeEpoch(),
+): ResumoNovidades {
+  const ultima = entradas[0];
+  if (!ultima) return { versao: "", emDestaque: false, titulo: "", linhas: [] };
+
+  const dias = Math.max(0, Math.round((hojeEpoch - paraEpochUTC(ultima.data)) / UM_DIA_MS));
+  const data = diaMes(ultima.data);
+  const contagem = `${dias} dia${dias === 1 ? "" : "s"}`;
+
+  if (dias > DIAS_EM_DESTAQUE) {
+    return {
+      versao: ultima.versao,
+      emDestaque: false,
+      titulo: `Última atualização em ${data} (${contagem})`,
+      linhas: [],
+    };
+  }
+
+  const limite = hojeEpoch - DIAS_EM_DESTAQUE * UM_DIA_MS;
+  const linhas = entradas
+    .filter((item) => paraEpochUTC(item.data) >= limite)
+    .flatMap((item) =>
+      (Array.isArray(item.descricao) ? item.descricao : [item.descricao]).map((texto, indice) => ({
+        chave: `${item.data}-${indice}`,
+        texto,
+      })),
+    )
+    .slice(0, MAX_LINHAS);
+
+  return {
+    versao: ultima.versao,
+    emDestaque: true,
+    titulo: dias === 0 ? `Sistema atualizado hoje (${data})` : `Sistema atualizado em ${data} (há ${contagem})`,
+    linhas,
+  };
 }
