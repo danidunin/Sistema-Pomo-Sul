@@ -1,38 +1,41 @@
-# Atalho da previsão do SIMEPAR no quadro do radar — Implementation Plan
+# Chuva prevista (mm) no quadro do radar — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** O quadro do radar na tela inicial ganha um atalho pequeno para a previsão do SIMEPAR da Lapa (chuva em mm, dia a dia).
+**Goal:** O quadro do radar na tela inicial mostra, sem clique, a chuva prevista em mm para hoje e os próximos 4 dias (Lapa).
 
-**Architecture:** Só apresentação: `PainelRadar` vira um `<section>` com dois links (atalho da previsão e imagem do radar). Nenhuma lógica nova, nenhuma busca nova.
+**Architecture:** A soma por dia da resposta do MET Norway é uma função pura em `src/lib/chuva-prevista.ts`, testada com exemplos. `PainelRadar` busca chuva e imagem do radar em paralelo; cada busca falha sozinha.
 
-**Tech Stack:** Next.js 16 (Server Component), Tailwind 4, lucide-react.
+**Tech Stack:** Next.js 16 (Server Component, `fetch` com `next.revalidate`), Tailwind 4, Vitest 4.
 
 **Spec:** `docs/superpowers/specs/2026-12-06-previsao-no-radar-design.md`
 
 ## Global Constraints
 
-- Previsão: `https://www.simepar.br/simepar/forecast_by_counties/4113205`. Radar: `https://www.simepar.br/simepar/radar_msc`. Os dois em outra aba (`target="_blank"`, `rel="noopener noreferrer"`).
-- Mesmo quadro escuro (`#1c2321`), mesma paleta; nenhuma dependência nova.
-- Entrada de 2026-12-06 no `CHANGELOG` ganha uma frase; versão continua 1.4 (CLAUDE.md §17).
-- Nenhum dado pessoal em commit ou documento (repositório público).
+- Fonte: `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=-25.77&lon=-49.716`, com `User-Agent` de aplicação (sem dados pessoais). Citar "MET Norway" no quadro.
+- No máximo 5 dias; uma casa decimal, vírgula ("12,9"); renovação a cada 30 min; espera máxima de 6 s.
+- Falha da previsão nunca quebra a tela inicial: o quadro mostra só o radar.
+- `src/lib/chuva.ts` já existe (chuva registrada): o arquivo novo é `chuva-prevista.ts`.
+- Entrada de 2026-12-06 no `CHANGELOG` ganha uma frase; versão continua 1.4.
 
 ## Review Focus
 
-1. Link dentro de link (o quadro inteiro era um `<a>`): proibido em HTML. → o quadro vira `<section>`.
-2. Celular de 360 px: o texto do atalho não pode quebrar a seta para fora. → conferência visual.
-3. Radar fora do ar: o atalho da previsão continua aparecendo. → conferência visual.
+1. Bloco de 6 horas que passa da meia-noite (00Z = 21h em Brasília): dividido entre os dias. → teste.
+2. Sobreposição entre horas e bloco de 6 horas: hora contada uma vez só. → teste.
+3. Dia coberto pela metade no fim da previsão: fica de fora. → teste.
+4. Resposta guardada de ontem: horas de ontem não entram. → teste.
+5. Celular de 360 px: cinco colunas sem estourar. → conferência visual.
 
 ---
 
-### Task 1: Atalho no quadro do radar
+### Task 1: Soma da chuva por dia (`src/lib/chuva-prevista.ts`)
 
-**Files:**
-- Modify: `src/components/clima/painel-radar.tsx`
-- Modify: `src/lib/changelog.ts`
+- Produces: `type DiaChuva = { data: string; rotulo: string; mm: number }`, `somarChuvaPorDia(dados: unknown, agoraMs: number): DiaChuva[]`, `formatarMm(mm: number): string`, `buscarChuvaPrevista(): Promise<DiaChuva[]>`, `FONTE_CHUVA`, `LOCAL_CHUVA`.
+- [ ] Testes em `src/lib/chuva-prevista.test.ts` (os cinco itens 1–4 do Review Focus, máximo de 5 dias, valor estranho, respostas fora do esperado, `formatarMm`); rodar e ver falhar; implementar; rodar e ver passar.
 
-- [ ] **Step 1:** `PainelRadar` vira `<section aria-label="Radar de chuva e previsão do SIMEPAR">`; título igual; entre o título e a imagem, um `<a>` com ícone `CloudRain`, "Previsão da Lapa no SIMEPAR", "Chuva em mm e temperatura, dia a dia" e `ChevronRight`; a imagem fica dentro do seu próprio `<a>` para a página do radar.
-- [ ] **Step 2:** Frase do dia 06/12: "Atalho para a previsão do SIMEPAR da Lapa no quadro do radar".
-- [ ] **Step 3: Verify** `npx tsc --noEmit`, `npx eslint` nos arquivos tocados, `npx vitest run`, `npx next build --webpack`.
-- [ ] **Step 4: Verify no navegador** (porta 3006) em 360, 375, 430 px e computador: atalho dentro do quadro, sem quebrar; os dois links com o endereço certo e `target="_blank"`.
-- [ ] **Step 5: Commit.**
+### Task 2: Quadro
+
+- [ ] `PainelRadar` com a linha de dias acima do radar; frase no changelog.
+- [ ] `npx tsc --noEmit`, `npx eslint`, `npx vitest run`, `npx next build --webpack`.
+- [ ] Navegador em 360, 430 px e computador; fonte fora do ar (URL inválida só na conferência) mostra só o radar.
+- [ ] Commit.

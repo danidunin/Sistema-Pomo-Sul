@@ -22,7 +22,7 @@ export const CHANGELOG: EntradaChangelog[] = [
       "Bulas conferidas com os nomes novos dos produtos",
       "Mais 5 produtos com botão Bula",
       "Aviso de atualização ao entrar no sistema e na tela inicial",
-      "Atalho para a previsão do SIMEPAR da Lapa no quadro do radar",
+      "Chuva prevista em mm para os próximos dias, junto com o radar",
     ],
   },
   {
