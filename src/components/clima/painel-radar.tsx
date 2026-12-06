@@ -1,13 +1,42 @@
-import { buscarChuvaPrevista, FONTE_CHUVA, formatarMm, LOCAL_CHUVA, type DiaChuva } from "@/lib/chuva-prevista";
+import type { LucideIcon } from "lucide-react";
+import { Cloud, CloudDrizzle, CloudLightning, CloudRain, CloudSun, Sun } from "lucide-react";
+import {
+  buscarChuvaInmet,
+  LOCAL_PREVISAO_INMET,
+  textoDosPeriodos,
+  type Ceu,
+  type DiaInmet,
+  type TipoChuva,
+} from "@/lib/previsao-inmet";
 
 const URL_RADAR = "https://lb01.simepar.br/riak/pgw-radar/product1.jpeg";
 const URL_PAGINA_RADAR = "https://www.simepar.br/simepar/radar_msc";
 
+// Cor leve só no ícone, para ler de relance sem chamar atenção.
+const AZUL = "text-[#8fc1e3]";
+const AMBAR = "text-[#e6c36a]";
+const CINZA = "text-[#8fa398]";
+
+const CHUVA: Record<TipoChuva, { Icone: LucideIcon; nome: string }> = {
+  trovoada: { Icone: CloudLightning, nome: "Trovoada" },
+  chuva: { Icone: CloudRain, nome: "Chuva" },
+  pancadas: { Icone: CloudRain, nome: "Pancadas" },
+  garoa: { Icone: CloudDrizzle, nome: "Garoa" },
+};
+
+const CEU: Record<Ceu, { Icone: LucideIcon; cor: string }> = {
+  sol: { Icone: Sun, cor: AMBAR },
+  "sol-com-nuvens": { Icone: CloudSun, cor: AMBAR },
+  nublado: { Icone: Cloud, cor: CINZA },
+};
+
 /**
- * Painel de campo da tela inicial, num quadro só: a chuva prevista em mm para
- * hoje e os próximos dias (Lapa) e a última imagem do radar do SIMEPAR
+ * Painel de campo da tela inicial, num quadro só: a chuva prevista pelo INMET
+ * para hoje e os próximos dias (Lapa) e a última imagem do radar do SIMEPAR
  * (mosaico do Paraná) — o que vem e o que está acontecendo agora. Fundo sempre
  * escuro de propósito (mostrador de instrumento), como o antigo painel de clima.
+ *
+ * A previsão é de propósito uma linha pequena e discreta acima do radar.
  *
  * Cada fonte falha sozinha: sem previsão, o quadro mostra só o radar; sem
  * radar, mostra a previsão e um aviso. Nenhuma das duas derruba a tela inicial.
@@ -18,38 +47,28 @@ const URL_PAGINA_RADAR = "https://www.simepar.br/simepar/radar_msc";
  * não determinístico (ex: Date.now()) dentro da renderização.
  */
 export async function PainelRadar() {
-  const [chuva, dataUrl] = await Promise.all([buscarChuvaPrevista(), buscarImagemRadar()]);
+  const [previsao, dataUrl] = await Promise.all([buscarChuvaInmet(), buscarImagemRadar()]);
+  const temPrevisao = previsao.length > 0;
 
   return (
     <section
       aria-label="Chuva prevista e radar de chuva"
-      className="flex flex-col gap-2.5 overflow-hidden rounded-xl bg-[#1c2321] p-4 text-[#f2efe7]"
+      className="flex flex-col gap-2 overflow-hidden rounded-xl bg-[#1c2321] p-4 text-[#f2efe7]"
     >
-      {chuva.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#8fa398]">
-              Chuva prevista · {LOCAL_CHUVA}
-            </p>
-            <p className="shrink-0 text-[11px] text-[#8fa398]">{FONTE_CHUVA}</p>
-          </div>
-          <ul
-            className="grid gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${chuva.length}, minmax(0, 1fr))` }}
-          >
-            {chuva.map((dia) => (
-              <DiaDeChuva key={dia.data} dia={dia} />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[#8fa398]">
-          Radar de chuva · SIMEPAR
+          {temPrevisao ? "Chuva INMET · Radar SIMEPAR" : "Radar de chuva · SIMEPAR"}
         </p>
-        <p className="text-[11px] text-[#8fa398]">Paraná</p>
+        <p className="shrink-0 text-[11px] text-[#8fa398]">{temPrevisao ? LOCAL_PREVISAO_INMET : "Paraná"}</p>
       </div>
+
+      {temPrevisao && (
+        <ul className="grid gap-1" style={{ gridTemplateColumns: `repeat(${previsao.length}, minmax(0, 1fr))` }}>
+          {previsao.map((dia) => (
+            <DiaDaPrevisao key={dia.data} dia={dia} />
+          ))}
+        </ul>
+      )}
 
       {dataUrl ? (
         <a
@@ -72,28 +91,27 @@ export async function PainelRadar() {
   );
 }
 
-function DiaDeChuva({ dia }: { dia: DiaChuva }) {
+function DiaDaPrevisao({ dia }: { dia: DiaInmet }) {
   const hoje = dia.rotulo === "Hoje";
-  const valor = formatarMm(dia.mm);
-  const choveu = valor !== "0";
+  const { Icone, cor } = dia.chuva ? { Icone: CHUVA[dia.chuva].Icone, cor: AZUL } : CEU[dia.ceu];
+  const palavra = dia.chuva ? CHUVA[dia.chuva].nome : "Sem chuva";
+  const quando = dia.chuva && dia.periodosComChuva ? textoDosPeriodos(dia.periodosComChuva) : "";
 
   return (
-    <li
-      className={`flex flex-col items-center gap-0.5 rounded-lg px-0.5 py-2 ${hoje ? "bg-[#2b3632]" : "bg-[#212a27]"}`}
-    >
-      <span className="sr-only">{`${dia.rotulo}: ${valor} mm de chuva prevista`}</span>
-      <span aria-hidden className={`text-[11px] font-semibold ${hoje ? "text-[#f2efe7]" : "text-[#8fa398]"}`}>
+    <li title={dia.resumo} className="flex flex-col items-center gap-0.5 text-center">
+      <span className="sr-only">{`${dia.rotulo}: ${palavra}${quando ? `, ${quando}` : ""}. ${dia.resumo}.`}</span>
+      <span aria-hidden className={`text-[10px] ${hoje ? "font-bold text-[#f2efe7]" : "text-[#8fa398]"}`}>
         {dia.rotulo}
       </span>
-      <span
-        aria-hidden
-        className={`text-[15px] font-bold leading-tight tabular-nums ${choveu ? "text-[#8fc1e3]" : "text-[#8fa398]"}`}
-      >
-        {valor}
+      <Icone aria-hidden className={`h-4 w-4 ${cor}`} strokeWidth={1.75} />
+      <span aria-hidden className="text-[10px] font-semibold leading-tight text-[#d5ddd7]">
+        {palavra}
       </span>
-      <span aria-hidden className="text-[10px] leading-none text-[#8fa398]">
-        mm
-      </span>
+      {quando && (
+        <span aria-hidden className="text-[9px] leading-tight text-[#8fa398]">
+          {quando}
+        </span>
+      )}
     </li>
   );
 }
