@@ -22,6 +22,7 @@ export const CHANGELOG: EntradaChangelog[] = [
       "Bulas conferidas com os nomes novos dos produtos",
       "Mais 5 produtos com botão Bula",
       "Aviso de atualização ao entrar no sistema e na tela inicial",
+      "Previsão do tempo do INMET para os próximos dias, junto com o radar",
     ],
   },
   {
