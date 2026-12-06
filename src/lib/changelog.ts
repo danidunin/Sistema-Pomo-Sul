@@ -21,7 +21,7 @@ export const CHANGELOG: EntradaChangelog[] = [
     descricao: [
       "Bulas conferidas com os nomes novos dos produtos",
       "Mais 5 produtos com botão Bula",
-      "Aviso de atualização mais visível na tela inicial",
+      "Aviso de atualização ao entrar no sistema e na tela inicial",
     ],
   },
   {
@@ -55,6 +55,11 @@ const UM_DIA_MS = 24 * 60 * 60 * 1000;
  * e lista o que mudou. O dia da atualização é o dia 0.
  */
 const DIAS_EM_DESTAQUE = 7;
+/**
+ * Por quantos dias, depois de uma atualização, o pop-up de novidades aparece
+ * para quem entra no sistema e ainda não deu OK. O dia da atualização é o dia 0.
+ */
+const DIAS_DE_POPUP = 3;
 const MAX_LINHAS = 6;
 
 function paraEpochUTC(data: string): number {
@@ -85,6 +90,43 @@ function diaMes(data: string): string {
   });
 }
 
+type LinhaNovidade = { chave: string; texto: string };
+
+function frasesDe(entrada: EntradaChangelog): string[] {
+  return Array.isArray(entrada.descricao) ? entrada.descricao : [entrada.descricao];
+}
+
+/** Dias corridos desde a atualização. Data à frente do relógio conta como hoje. */
+function diasDesde(data: string, hojeEpoch: number): number {
+  return Math.max(0, Math.round((hojeEpoch - paraEpochUTC(data)) / UM_DIA_MS));
+}
+
+function contagemDeDias(dias: number): string {
+  return `${dias} dia${dias === 1 ? "" : "s"}`;
+}
+
+function tituloDeAtualizacao(data: string, dias: number): string {
+  return dias === 0
+    ? `Sistema atualizado hoje (${diaMes(data)})`
+    : `Sistema atualizado em ${diaMes(data)} (há ${contagemDeDias(dias)})`;
+}
+
+/** As frases das entradas dos últimos `janelaDias` dias, da mais recente para a mais antiga. */
+function linhasDoPeriodo(entradas: EntradaChangelog[], hojeEpoch: number, janelaDias: number): LinhaNovidade[] {
+  const limite = hojeEpoch - janelaDias * UM_DIA_MS;
+  return entradas
+    .filter((item) => paraEpochUTC(item.data) >= limite)
+    .flatMap((item) => frasesDe(item).map((texto, indice) => ({ chave: `${item.data}-${indice}`, texto })))
+    .slice(0, MAX_LINHAS);
+}
+
+/** Número curto e estável a partir de um texto (não é segurança, só identificação). */
+function resumoDoTexto(texto: string): string {
+  let soma = 5381;
+  for (let i = 0; i < texto.length; i++) soma = ((soma << 5) + soma + texto.charCodeAt(i)) | 0;
+  return (soma >>> 0).toString(36);
+}
+
 export type ResumoNovidades = {
   /** Versão atual do sistema ("" se não houver nenhuma entrada). */
   versao: string;
@@ -93,7 +135,7 @@ export type ResumoNovidades = {
   /** Frase principal do aviso ("" se não houver nenhuma entrada). */
   titulo: string;
   /** O que mudou no período de destaque. Vazio quando o aviso está discreto. */
-  linhas: { chave: string; texto: string }[];
+  linhas: LinhaNovidade[];
 };
 
 /**
@@ -111,34 +153,58 @@ export function resumoNovidades(
   const ultima = entradas[0];
   if (!ultima) return { versao: "", emDestaque: false, titulo: "", linhas: [] };
 
-  const dias = Math.max(0, Math.round((hojeEpoch - paraEpochUTC(ultima.data)) / UM_DIA_MS));
-  const data = diaMes(ultima.data);
-  const contagem = `${dias} dia${dias === 1 ? "" : "s"}`;
+  const dias = diasDesde(ultima.data, hojeEpoch);
 
   if (dias > DIAS_EM_DESTAQUE) {
     return {
       versao: ultima.versao,
       emDestaque: false,
-      titulo: `Última atualização em ${data} (${contagem})`,
+      titulo: `Última atualização em ${diaMes(ultima.data)} (${contagemDeDias(dias)})`,
       linhas: [],
     };
   }
 
-  const limite = hojeEpoch - DIAS_EM_DESTAQUE * UM_DIA_MS;
-  const linhas = entradas
-    .filter((item) => paraEpochUTC(item.data) >= limite)
-    .flatMap((item) =>
-      (Array.isArray(item.descricao) ? item.descricao : [item.descricao]).map((texto, indice) => ({
-        chave: `${item.data}-${indice}`,
-        texto,
-      })),
-    )
-    .slice(0, MAX_LINHAS);
-
   return {
     versao: ultima.versao,
     emDestaque: true,
-    titulo: dias === 0 ? `Sistema atualizado hoje (${data})` : `Sistema atualizado em ${data} (há ${contagem})`,
-    linhas,
+    titulo: tituloDeAtualizacao(ultima.data, dias),
+    linhas: linhasDoPeriodo(entradas, hojeEpoch, DIAS_EM_DESTAQUE),
+  };
+}
+
+export type AvisoPopup = {
+  /**
+   * Identifica esta atualização. Muda quando sai uma versão nova ou quando as
+   * frases do dia mudam — é o que o navegador guarda depois do "OK, entendi".
+   */
+  id: string;
+  versao: string;
+  titulo: string;
+  linhas: LinhaNovidade[];
+};
+
+/**
+ * O pop-up de novidades que aparece para quem entra no sistema, ou `null`
+ * quando não há o que avisar.
+ *
+ * Só existe nos `DIAS_DE_POPUP` dias depois da última atualização; passado
+ * isso, some para todo mundo, mesmo para quem nunca clicou em OK. Quem já deu
+ * OK nesta atualização é decidido no navegador, comparando o `id`.
+ */
+export function avisoPopup(
+  entradas: EntradaChangelog[] = CHANGELOG,
+  hojeEpoch: number = diaDeHojeEpoch(),
+): AvisoPopup | null {
+  const ultima = entradas[0];
+  if (!ultima) return null;
+
+  const dias = diasDesde(ultima.data, hojeEpoch);
+  if (dias > DIAS_DE_POPUP) return null;
+
+  return {
+    id: `${ultima.versao}-${ultima.data}-${resumoDoTexto(frasesDe(ultima).join("\n"))}`,
+    versao: ultima.versao,
+    titulo: tituloDeAtualizacao(ultima.data, dias),
+    linhas: linhasDoPeriodo(entradas, hojeEpoch, DIAS_DE_POPUP),
   };
 }
