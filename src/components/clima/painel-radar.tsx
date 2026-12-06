@@ -57,7 +57,15 @@ export async function PainelRadar() {
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[#8fa398]">
-          {temPrevisao ? "Chuva INMET · Radar SIMEPAR" : "Radar de chuva · SIMEPAR"}
+          {temPrevisao ? (
+            // Em celular estreito o título quebra em duas linhas: que quebre entre as fontes.
+            <>
+              <span className="whitespace-nowrap">Previsão do tempo INMET ·</span>{" "}
+              <span className="whitespace-nowrap">Radar SIMEPAR</span>
+            </>
+          ) : (
+            "Radar de chuva · SIMEPAR"
+          )}
         </p>
         <p className="shrink-0 text-[11px] text-[#8fa398]">{temPrevisao ? LOCAL_PREVISAO_INMET : "Paraná"}</p>
       </div>

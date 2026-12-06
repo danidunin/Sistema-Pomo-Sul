@@ -36,11 +36,11 @@ Escolha final: INMET, "um pouco menor, mais discreto".
   chuva levam o ícone do céu (sol, sol com nuvens, nublado). Rótulo pela data
   (Hoje, Amanhã, dia da semana), no máximo 5 dias, renova a cada 30 min, espera
   no máximo 6 s, lista vazia em qualquer falha.
-- `PainelRadar`: um título só, "Chuva INMET · Radar SIMEPAR" / "Lapa, PR"; uma
+- `PainelRadar`: um título só, "Previsão do tempo INMET · Radar SIMEPAR" / "Lapa, PR"; uma
   linha discreta de 5 colunas sem fundo (dia, ícone pequeno, palavra, período
   quando houver), com "Hoje" em negrito; depois a imagem do radar. Sem previsão,
   o título volta a "Radar de chuva · SIMEPAR" / "Paraná" e só o radar aparece.
-- Frase do dia 06/12 no changelog: "Chuva prevista pelo INMET para os próximos
+- Frase do dia 06/12 no changelog: "Previsão do tempo do INMET para os próximos
   dias, junto com o radar" (versão continua 1.4).
 
 ## Fora do escopo
